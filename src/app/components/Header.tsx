@@ -1,32 +1,20 @@
 "use client";
 
-import React, { useState } from "react";
-import {
-  ShieldAlert,
-  RotateCcw,
-  KeyRound,
-  Eye,
-  EyeOff,
-} from "lucide-react";
+import React from "react";
+import { ShieldAlert, RotateCcw } from "lucide-react";
 import { Hazard } from "../types/hazard";
 
 interface HeaderProps {
   hazards: Hazard[];
   resolvedIds: Set<string>;
-  apiKey: string;
-  onChangeApiKey: (key: string) => void;
   onReset: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   hazards,
   resolvedIds,
-  apiKey,
-  onChangeApiKey,
   onReset,
 }) => {
-  const [showKey, setShowKey] = useState(false);
-
   const criticalCount = hazards.filter((h) => h.severity === "Critical").length;
   const highCount = hazards.filter((h) => h.severity === "High").length;
   const mediumCount = hazards.filter((h) => h.severity === "Medium").length;
@@ -53,29 +41,8 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        {/* Right Controls: Top-bar API Key Input + Counters + Reset */}
+        {/* Right Controls: Counters + Reset */}
         <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-          {/* Top-bar Gemini API Key Input (persisted in localStorage) */}
-          <div className="flex items-center bg-[#1E293B] border border-slate-700 focus-within:border-[#3DCD58] rounded-lg px-2.5 py-1.5 transition-colors">
-            <KeyRound className="h-3.5 w-3.5 text-[#3DCD58] mr-2 shrink-0" />
-            <input
-              type={showKey ? "text" : "password"}
-              value={apiKey}
-              onChange={(e) => onChangeApiKey(e.target.value)}
-              placeholder="Gemini API Key (if not in .env.local)"
-              aria-label="Gemini API Key"
-              className="bg-transparent text-xs font-mono text-slate-100 placeholder:text-slate-400 w-48 sm:w-60 focus:outline-none"
-            />
-            <button
-              type="button"
-              onClick={() => setShowKey((prev) => !prev)}
-              className="ml-1.5 text-slate-400 hover:text-slate-200 cursor-pointer"
-              title={showKey ? "Hide API key" : "Show API key"}
-            >
-              {showKey ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-            </button>
-          </div>
-
           {/* Live Hazard Counter Badges */}
           <div className="flex items-center gap-1.5 bg-[#1E293B] border border-slate-700/80 rounded-lg px-2.5 py-1.5 text-xs">
             <span className="text-slate-400 font-medium mr-1">Hazards:</span>

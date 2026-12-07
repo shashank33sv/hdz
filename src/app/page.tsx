@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Factory, UploadCloud } from "lucide-react";
 import { FACTORY_SCENARIOS } from "./data/scenarios";
 import { FactoryScenario, Hazard } from "./types/hazard";
@@ -8,15 +8,12 @@ import { Header } from "./components/Header";
 import { HazardSidebar, SeverityFilter } from "./components/HazardSidebar";
 import { HazardCanvas } from "@/components/HazardCanvas";
 
-const API_KEY_STORAGE_KEY = "se_ehs_gemini_api_key";
-
 export default function HomePage() {
   const [mode, setMode] = useState<"demo" | "upload">("demo");
   const [activeScenarioId, setActiveScenarioId] = useState<
     FactoryScenario["id"]
   >("high-voltage-panel");
 
-  const [apiKey, setApiKey] = useState<string>("");
   const [showAllBoxes, setShowAllBoxes] = useState<boolean>(true);
   const [severityFilter, setSeverityFilter] = useState<SeverityFilter>("All");
   const [hoveredHazardId, setHoveredHazardId] = useState<string | null>(null);
@@ -32,31 +29,6 @@ export default function HomePage() {
   const [aiHazards, setAiHazards] = useState<Hazard[]>([]);
   const [isScanning, setIsScanning] = useState<boolean>(false);
   const [scanError, setScanError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const frameId = window.requestAnimationFrame(() => {
-      try {
-        const saved = window.localStorage.getItem(API_KEY_STORAGE_KEY);
-        if (saved) setApiKey(saved);
-      } catch {
-        // Ignore storage access errors in restricted environments
-      }
-    });
-    return () => window.cancelAnimationFrame(frameId);
-  }, []);
-
-  const handleChangeApiKey = (nextKey: string) => {
-    setApiKey(nextKey);
-    try {
-      if (nextKey.trim()) {
-        window.localStorage.setItem(API_KEY_STORAGE_KEY, nextKey.trim());
-      } else {
-        window.localStorage.removeItem(API_KEY_STORAGE_KEY);
-      }
-    } catch {
-      // Ignore storage access errors
-    }
-  };
 
   const activeScenario = useMemo(
     () =>
@@ -77,8 +49,7 @@ export default function HomePage() {
 
   const runGeminiDetection = async (
     imageBase64: string,
-    mimeType: string,
-    keyOverride?: string
+    mimeType: string
   ) => {
     setIsScanning(true);
     setScanError(null);
@@ -92,10 +63,7 @@ export default function HomePage() {
         body: JSON.stringify({
           imageBase64,
           mimeType,
-          customApiKey:
-            (keyOverride ?? apiKey).trim() ||
-            process.env.NEXT_PUBLIC_GEMINI_API_KEY ||
-            undefined,
+          customApiKey: process.env.NEXT_PUBLIC_GEMINI_API_KEY || undefined,
         }),
       });
 
@@ -253,8 +221,6 @@ export default function HomePage() {
       <Header
         hazards={activeHazards}
         resolvedIds={resolvedIds}
-        apiKey={apiKey}
-        onChangeApiKey={handleChangeApiKey}
         onReset={handleReset}
       />
 
@@ -296,11 +262,11 @@ export default function HomePage() {
             </button>
           </div>
 
-          <p className="text-[11px] text-slate-400 px-2 hidden xl:block">
-            {mode === "upload"
-              ? "Drop any factory or warehouse image — Gemini 3.5 Flash Lite automatically detects every hazard"
-              : activeScenario.description}
-          </p>
+          {mode === "demo" && (
+            <p className="text-[11px] text-slate-400 px-2 hidden xl:block">
+              {activeScenario.description}
+            </p>
+          )}
         </div>
 
         {/* Main 2-Column HMI Inspection Workspace */}
