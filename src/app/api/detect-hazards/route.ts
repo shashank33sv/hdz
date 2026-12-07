@@ -11,12 +11,22 @@ interface RawGeminiHazard {
   id?: string;
   title?: string;
   category?: string;
+  ehsType?: string;
   severity?: string;
   confidence?: number;
   isoOshaCode?: string;
   description?: string;
   correctiveAction?: string;
   box_2d?: number[];
+}
+
+function normalizeEhsType(
+  value?: string
+): "Unsafe Condition" | "Unsafe Act" | "Near Miss" {
+  const lower = (value ?? "").toLowerCase();
+  if (lower.includes("act")) return "Unsafe Act";
+  if (lower.includes("near")) return "Near Miss";
+  return "Unsafe Condition";
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -68,7 +78,7 @@ export async function POST(req: NextRequest) {
     const ai = new GoogleGenAI({ apiKey });
 
     const prompt =
-      "Analyze this workplace, warehouse, or factory image (including illustrated safety training scenes) and detect ALL safety hazards and OSHA/ISO violations—such as blocked fire exits, workers riding on forklift forks, ladders placed on unstable pallets, overloaded or vision-blocking manual lifting, unguarded machinery, trailing cables/trip hazards, chemical/oil spills, climbing storage racks, broken glass, distracted phone use in active vehicle zones, and missing PPE. Return accurate normalized [ymin, xmin, ymax, xmax] coordinates on a 0 to 1000 scale for every single hazard.";
+      "Analyze this workplace, warehouse, or factory image (including illustrated safety training scenes) and detect ALL safety hazards and OSHA/ISO violations—such as blocked fire exits, workers riding on forklift forks, ladders placed on unstable pallets, overloaded or vision-blocking manual lifting, unguarded machinery, trailing cables/trip hazards, chemical/oil spills, climbing storage racks, broken glass, distracted phone use in active vehicle zones, and missing PPE. Classify EVERY hazard into one of three EHS types (ehsType): 'Unsafe Condition' (physical/equipment/environmental hazard), 'Unsafe Act' (unsafe worker behavior/PPE violation), or 'Near Miss' (imminent close-call / falling or collision risk). Return accurate normalized [ymin, xmin, ymax, xmax] coordinates on a 0 to 1000 scale for every single hazard.";
 
     const response = await ai.models.generateContent({
       model: "gemini-3.5-flash-lite",
@@ -94,6 +104,10 @@ export async function POST(req: NextRequest) {
                   id: { type: Type.STRING },
                   title: { type: Type.STRING },
                   category: { type: Type.STRING },
+                  ehsType: {
+                    type: Type.STRING,
+                    enum: ["Unsafe Condition", "Unsafe Act", "Near Miss"],
+                  },
                   severity: {
                     type: Type.STRING,
                     enum: ["Critical", "High", "Medium"],
@@ -111,6 +125,7 @@ export async function POST(req: NextRequest) {
                   "id",
                   "title",
                   "category",
+                  "ehsType",
                   "severity",
                   "confidence",
                   "isoOshaCode",
@@ -155,6 +170,7 @@ export async function POST(req: NextRequest) {
           id: item.id?.trim() || `HZ-${String(idx + 1).padStart(2, "0")}`,
           title: item.title?.trim() || `Safety Hazard ${idx + 1}`,
           category: item.category?.trim() || "Workplace Safety",
+          ehsType: normalizeEhsType(item.ehsType),
           severity: normalizeSeverity(item.severity),
           confidence,
           isoOshaCode: item.isoOshaCode?.trim() || "ISO 45001 / OSHA 1910",

@@ -198,8 +198,8 @@ export const HazardSidebar: React.FC<HazardSidebarProps> = ({
 
                 <div className="flex items-center justify-between text-[10px] font-mono text-slate-500 mb-1.5">
                   <span className="truncate">{hazard.isoOshaCode}</span>
-                  <span className="shrink-0 font-semibold text-slate-700">
-                    AI {hazard.confidence.toFixed(0)}%
+                  <span className="shrink-0 font-semibold text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded">
+                    {hazard.ehsType}
                   </span>
                 </div>
 

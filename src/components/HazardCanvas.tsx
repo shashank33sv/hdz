@@ -12,6 +12,8 @@ import {
   CheckCircle2,
   Factory,
   RefreshCw,
+  ShieldCheck,
+  ShieldAlert,
 } from "lucide-react";
 import { FactoryScenario, Hazard } from "../app/types/hazard";
 import { IndustrialScenes } from "../app/components/IndustrialScenes";
@@ -37,8 +39,8 @@ interface HazardCanvasProps {
   onDismissError: () => void;
 }
 
-const TOOLTIP_WIDTH = 340;
-const TOOLTIP_HEIGHT = 248;
+const TOOLTIP_WIDTH = 264;
+const TOOLTIP_HEIGHT = 104;
 
 export const HazardCanvas: React.FC<HazardCanvasProps> = ({
   mode,
@@ -154,22 +156,24 @@ export const HazardCanvas: React.FC<HazardCanvasProps> = ({
   const activeHoveredHazard =
     hazards.find((h) => h.id === hoveredHazardId) ?? null;
 
-  const getTooltipPosition = () => {
+  const getTooltipPosition = (isSafeTooltip: boolean) => {
     if (!cursorPx) return { left: 16, top: 16 };
     const pad = 12;
-    let left = cursorPx.x + 18;
-    let top = cursorPx.y + 18;
+    const w = isSafeTooltip ? 236 : TOOLTIP_WIDTH;
+    const h = isSafeTooltip ? 56 : TOOLTIP_HEIGHT;
+    let left = cursorPx.x + 16;
+    let top = cursorPx.y + 16;
 
-    if (left + TOOLTIP_WIDTH > frameSize.w - pad) {
-      left = Math.max(pad, cursorPx.x - TOOLTIP_WIDTH - 18);
+    if (left + w > frameSize.w - pad) {
+      left = Math.max(pad, cursorPx.x - w - 16);
     }
-    if (top + TOOLTIP_HEIGHT > frameSize.h - pad) {
-      top = Math.max(pad, cursorPx.y - TOOLTIP_HEIGHT - 18);
+    if (top + h > frameSize.h - pad) {
+      top = Math.max(pad, cursorPx.y - h - 16);
     }
     return { left, top };
   };
 
-  const tooltipPos = getTooltipPosition();
+  const tooltipPos = getTooltipPosition(!activeHoveredHazard);
 
   return (
     <div className="flex flex-col bg-[#0F172A] rounded-xl border border-slate-800 shadow-xl overflow-hidden">
@@ -178,7 +182,7 @@ export const HazardCanvas: React.FC<HazardCanvasProps> = ({
         <div className="flex items-center gap-2.5 min-w-0">
           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#3DCD58]/15 text-[#3DCD58] border border-[#3DCD58]/30 font-mono font-semibold shrink-0">
             <ScanEye className="h-3.5 w-3.5" />
-            {mode === "upload" ? "GEMINI-VISION-01" : activeScenario.cameraId}
+            {mode === "upload" ? "CAM-EHS-VISION" : activeScenario.cameraId}
           </span>
           <span className="font-semibold text-slate-100 truncate">
             {mode === "upload"
@@ -278,7 +282,7 @@ export const HazardCanvas: React.FC<HazardCanvasProps> = ({
                 <Sparkles className="h-7 w-7" />
               </div>
               <h3 className="text-base font-bold text-white mb-1.5">
-                Drop Workplace Image for Automatic Gemini 3.5 Flash Lite AI Scan
+                Drop Workplace Image for Automatic EHS Vision AI Scan
               </h3>
               <p className="text-xs text-slate-400 max-w-md mb-4">
                 Upload any factory photo, electrical panel, or warehouse safety scene
@@ -324,8 +328,9 @@ export const HazardCanvas: React.FC<HazardCanvasProps> = ({
               <IndustrialScenes scenarioId={activeScenario.id} />
             )}
 
-            {/* Percentage-Positioned AI Hazard Bounding Boxes */}
-            {hazards.map((hazard) => {
+            {/* Percentage-Positioned AI Hazard Bounding Boxes (only shown when Toggle All Boxes is ON) */}
+            {showAllBoxes &&
+              hazards.map((hazard) => {
               const [ymin, xmin, ymax, xmax] = hazard.box_2d;
               const topPct = ymin / 10;
               const leftPct = xmin / 10;
@@ -335,16 +340,13 @@ export const HazardCanvas: React.FC<HazardCanvasProps> = ({
               const isHovered = hoveredHazardId === hazard.id;
               const isSelected = selectedHazardId === hazard.id;
               const isResolved = resolvedIds.has(hazard.id);
-              const isVisible = showAllBoxes || isHovered || isSelected;
               const style = SEVERITY_STYLES[hazard.severity];
               const borderColor = isResolved ? "#10B981" : style.hex;
 
               return (
                 <div
                   key={hazard.id}
-                  className={`absolute transition-opacity duration-150 pointer-events-none ${
-                    isVisible ? "opacity-100" : "opacity-0"
-                  }`}
+                  className="absolute transition-opacity duration-150 pointer-events-none opacity-100"
                   style={{
                     top: `${topPct}%`,
                     left: `${leftPct}%`,
@@ -410,33 +412,43 @@ export const HazardCanvas: React.FC<HazardCanvasProps> = ({
               );
             })}
 
-            {/* Floating Cursor-Follow HUD Tooltip */}
-            {activeHoveredHazard && cursorPx && !isScanning && (
+            {/* Floating Cursor-Follow HUD Tooltip (Compact: Hazard vs Safe) */}
+            {cursorPx && !isScanning && (
               <div
                 className="absolute z-30 pointer-events-none transition-transform duration-75"
                 style={{
                   left: `${tooltipPos.left}px`,
                   top: `${tooltipPos.top}px`,
-                  width: `${TOOLTIP_WIDTH}px`,
+                  width: `${activeHoveredHazard ? TOOLTIP_WIDTH : 236}px`,
                 }}
               >
-                <div className="rounded-lg bg-[#0F172A]/95 backdrop-blur-md border border-slate-600/80 shadow-2xl text-white overflow-hidden">
-                  <div
-                    className="h-1 w-full"
-                    style={{
-                      backgroundColor: resolvedIds.has(activeHoveredHazard.id)
-                        ? "#10B981"
-                        : SEVERITY_STYLES[activeHoveredHazard.severity].hex,
-                    }}
-                  />
-                  <div className="p-3 space-y-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-[11px] font-mono font-bold text-[#3DCD58]">
+                {activeHoveredHazard ? (
+                  <div className="rounded-lg bg-[#0F172A]/95 backdrop-blur-md border border-red-500/60 shadow-2xl text-white overflow-hidden">
+                    <div
+                      className="h-1 w-full"
+                      style={{
+                        backgroundColor: resolvedIds.has(activeHoveredHazard.id)
+                          ? "#10B981"
+                          : SEVERITY_STYLES[activeHoveredHazard.severity].hex,
+                      }}
+                    />
+                    <div className="flex items-center justify-between gap-2 bg-red-500/15 border-b border-red-500/30 px-2.5 py-1">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wide text-red-400">
+                        <ShieldAlert className="h-3 w-3" />
+                        YES — HAZARD
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded bg-slate-900/90 border border-slate-600 text-[10px] font-bold text-[#3DCD58]">
+                        {activeHoveredHazard.ehsType}
+                      </span>
+                    </div>
+
+                    <div className="px-2.5 py-2 flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 text-[10px] font-mono text-slate-400">
+                          <span className="font-bold text-[#3DCD58]">
                             {activeHoveredHazard.id}
                           </span>
-                          <span className="text-[10px] font-mono text-slate-400">
+                          <span className="truncate">
                             {activeHoveredHazard.isoOshaCode}
                           </span>
                         </div>
@@ -445,7 +457,7 @@ export const HazardCanvas: React.FC<HazardCanvasProps> = ({
                         </h4>
                       </div>
                       <span
-                        className={`shrink-0 px-2 py-0.5 rounded text-[10px] font-bold uppercase border ${
+                        className={`shrink-0 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase border ${
                           SEVERITY_STYLES[activeHoveredHazard.severity].badgeBg
                         } ${
                           SEVERITY_STYLES[activeHoveredHazard.severity]
@@ -458,20 +470,16 @@ export const HazardCanvas: React.FC<HazardCanvasProps> = ({
                         {activeHoveredHazard.severity}
                       </span>
                     </div>
-
-                    <p className="text-[11px] text-amber-200/95 leading-relaxed bg-slate-900/80 rounded px-2 py-1.5 border border-slate-800">
-                      <span className="font-semibold text-white">Risk: </span>
-                      {activeHoveredHazard.description}
-                    </p>
-
-                    <p className="text-[11px] text-slate-200 leading-relaxed">
-                      <span className="font-semibold text-[#3DCD58]">
-                        Corrective Action:{" "}
-                      </span>
-                      {activeHoveredHazard.correctiveAction}
-                    </p>
                   </div>
-                </div>
+                ) : (
+                  <div className="rounded-lg bg-[#0F172A]/95 backdrop-blur-md border border-[#3DCD58]/60 shadow-2xl text-white overflow-hidden">
+                    <div className="h-1 w-full bg-[#3DCD58]" />
+                    <div className="px-2.5 py-2 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wide text-[#3DCD58]">
+                      <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                      NO — NOT A HAZARD (SAFE)
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
@@ -483,9 +491,6 @@ export const HazardCanvas: React.FC<HazardCanvasProps> = ({
                   <div>
                     <p className="text-sm font-bold text-white">
                       EHS Vision AI Scanning Scene for ISO 45001 / OSHA Violations...
-                    </p>
-                    <p className="text-[11px] font-mono text-slate-400 mt-1">
-                      Gemini 3.5 Flash Lite • Extracting bounding boxes &amp; corrective controls
                     </p>
                   </div>
                 </div>

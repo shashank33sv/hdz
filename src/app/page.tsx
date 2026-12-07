@@ -14,7 +14,7 @@ export default function HomePage() {
     FactoryScenario["id"]
   >("high-voltage-panel");
 
-  const [showAllBoxes, setShowAllBoxes] = useState<boolean>(true);
+  const [showAllBoxes, setShowAllBoxes] = useState<boolean>(false);
   const [severityFilter, setSeverityFilter] = useState<SeverityFilter>("All");
   const [hoveredHazardId, setHoveredHazardId] = useState<string | null>(null);
   const [selectedHazardId, setSelectedHazardId] = useState<string | null>(null);
@@ -80,12 +80,12 @@ export default function HomePage() {
 
       const detected = Array.isArray(payload.hazards) ? payload.hazards : [];
       setAiHazards(detected);
-      setShowAllBoxes(true);
+      setShowAllBoxes(false);
       if (detected.length > 0) {
         setSelectedHazardId(detected[0].id);
       } else {
         setScanError(
-          "Gemini 3.5 Flash Lite completed the scan and found 0 safety violations."
+          "EHS Vision AI completed the scan and found 0 safety violations."
         );
       }
     } catch (err) {
@@ -140,7 +140,7 @@ export default function HomePage() {
     setHoveredHazardId(null);
     setSelectedHazardId(null);
     setSeverityFilter("All");
-    setShowAllBoxes(true);
+    setShowAllBoxes(false);
     setScanError(null);
     if (mode === "upload") {
       setUploadedImageUrl(null);
@@ -187,6 +187,7 @@ export default function HomePage() {
     const headers = [
       "ID",
       "Title",
+      "EHS Classification",
       "Category",
       "Severity",
       "Confidence (%)",
@@ -199,6 +200,7 @@ export default function HomePage() {
     const rows = activeHazards.map((h) => [
       escapeCsv(h.id),
       escapeCsv(h.title),
+      escapeCsv(h.ehsType),
       escapeCsv(h.category),
       escapeCsv(h.severity),
       escapeCsv(h.confidence),

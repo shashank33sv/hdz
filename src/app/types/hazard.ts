@@ -1,5 +1,10 @@
 export type Severity = "Critical" | "High" | "Medium";
 
+export type EhsClassification =
+  | "Unsafe Condition"
+  | "Unsafe Act"
+  | "Near Miss";
+
 export type ScenarioId =
   | "high-voltage-panel"
   | "robotics-conveyor"
@@ -10,6 +15,7 @@ export interface Hazard {
   id: string;
   title: string;
   category: string;
+  ehsType: EhsClassification;
   severity: Severity;
   confidence: number;
   isoOshaCode: string;
