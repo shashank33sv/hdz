@@ -36,7 +36,7 @@ export const Header: React.FC<HeaderProps> = ({
               Life Is On • Industrial EHS Vision AI
             </span>
             <h1 className="text-sm sm:text-base font-bold tracking-tight text-slate-100 truncate">
-              Schneider Electric | EHS Vision AI — Production Line Hazard Inspector
+              Production Line Hazard Inspector
             </h1>
           </div>
         </div>

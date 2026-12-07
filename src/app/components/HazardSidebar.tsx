@@ -134,9 +134,6 @@ export const HazardSidebar: React.FC<HazardSidebarProps> = ({
               No hazards in current view.
             </p>
             <p className="text-[11px] text-slate-500 mt-1">
-              {hazards.length === 0
-                ? "Upload any workplace or factory image to run automatic Gemini 3.5 Flash Lite detection."
-                : "Switch severity filter to All to inspect every detected violation."}
             </p>
           </div>
         ) : (
