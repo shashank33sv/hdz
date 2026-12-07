@@ -1,11 +1,10 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Factory, UploadCloud } from "lucide-react";
+import { Factory, UploadCloud, Eye, EyeOff } from "lucide-react";
 import { FACTORY_SCENARIOS } from "./data/scenarios";
 import { FactoryScenario, Hazard } from "./types/hazard";
 import { Header } from "./components/Header";
-import { HazardSidebar, SeverityFilter } from "./components/HazardSidebar";
 import { HazardCanvas } from "@/components/HazardCanvas";
 
 export default function HomePage() {
@@ -15,7 +14,6 @@ export default function HomePage() {
   >("high-voltage-panel");
 
   const [showAllBoxes, setShowAllBoxes] = useState<boolean>(false);
-  const [severityFilter, setSeverityFilter] = useState<SeverityFilter>("All");
   const [hoveredHazardId, setHoveredHazardId] = useState<string | null>(null);
   const [selectedHazardId, setSelectedHazardId] = useState<string | null>(null);
   const [resolvedIds, setResolvedIds] = useState<Set<string>>(new Set());
@@ -42,15 +40,7 @@ export default function HomePage() {
     return activeScenario.hazards;
   }, [mode, aiHazards, activeScenario]);
 
-  const filteredHazards = useMemo(() => {
-    if (severityFilter === "All") return activeHazards;
-    return activeHazards.filter((h) => h.severity === severityFilter);
-  }, [activeHazards, severityFilter]);
-
-  const runGeminiDetection = async (
-    imageBase64: string,
-    mimeType: string
-  ) => {
+  const runGeminiDetection = async (imageBase64: string, mimeType: string) => {
     setIsScanning(true);
     setScanError(null);
     setHoveredHazardId(null);
@@ -110,7 +100,6 @@ export default function HomePage() {
     setUploadedImageName(fileName);
     setAiHazards([]);
     setResolvedIds(new Set());
-    setSeverityFilter("All");
     void runGeminiDetection(dataUrl, mimeType);
   };
 
@@ -119,27 +108,13 @@ export default function HomePage() {
     setActiveScenarioId(id);
     setHoveredHazardId(null);
     setSelectedHazardId(null);
-    setSeverityFilter("All");
     setScanError(null);
-  };
-
-  const handleToggleResolved = (id: string) => {
-    setResolvedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-      return next;
-    });
   };
 
   const handleReset = () => {
     setResolvedIds(new Set());
     setHoveredHazardId(null);
     setSelectedHazardId(null);
-    setSeverityFilter("All");
     setShowAllBoxes(false);
     setScanError(null);
     if (mode === "upload") {
@@ -147,75 +122,6 @@ export default function HomePage() {
       setUploadedImageName(null);
       setAiHazards([]);
     }
-  };
-
-  const triggerDownload = (content: string, filename: string, mime: string) => {
-    const blob = new Blob([content], { type: mime });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = filename;
-    link.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const handleExportJson = () => {
-    const report = {
-      organization: "Schneider Electric",
-      system: "EHS Vision AI — Production Line Hazard Inspector",
-      generatedAt: new Date().toISOString(),
-      source:
-        mode === "upload"
-          ? uploadedImageName || "Uploaded Workplace Image"
-          : activeScenario.lineName,
-      totalHazards: activeHazards.length,
-      hazards: activeHazards.map((h) => ({
-        ...h,
-        status: resolvedIds.has(h.id) ? "VERIFIED_SAFE" : "OPEN_VIOLATION",
-      })),
-    };
-    triggerDownload(
-      JSON.stringify(report, null, 2),
-      `se-ehs-inspection-${Date.now()}.json`,
-      "application/json"
-    );
-  };
-
-  const handleExportCsv = () => {
-    const escapeCsv = (val: string | number) =>
-      `"${String(val).replace(/"/g, '""')}"`;
-    const headers = [
-      "ID",
-      "Title",
-      "EHS Classification",
-      "Category",
-      "Severity",
-      "Confidence (%)",
-      "ISO/OSHA Code",
-      "Risk Description",
-      "Corrective Action",
-      "box_2d [ymin,xmin,ymax,xmax]",
-      "Status",
-    ];
-    const rows = activeHazards.map((h) => [
-      escapeCsv(h.id),
-      escapeCsv(h.title),
-      escapeCsv(h.ehsType),
-      escapeCsv(h.category),
-      escapeCsv(h.severity),
-      escapeCsv(h.confidence),
-      escapeCsv(h.isoOshaCode),
-      escapeCsv(h.description),
-      escapeCsv(h.correctiveAction),
-      escapeCsv(`[${h.box_2d.join(",")}]`),
-      escapeCsv(resolvedIds.has(h.id) ? "VERIFIED_SAFE" : "OPEN_VIOLATION"),
-    ]);
-    const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
-    triggerDownload(
-      csv,
-      `se-ehs-inspection-${Date.now()}.csv`,
-      "text/csv;charset=utf-8;"
-    );
   };
 
   return (
@@ -226,7 +132,7 @@ export default function HomePage() {
         onReset={handleReset}
       />
 
-      <main className="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-4 space-y-4">
+      <main className="flex-1 w-full px-4 sm:px-6 py-4 space-y-4">
         {/* Scenario & Auto-Scan Mode Switcher */}
         <div className="flex flex-wrap items-center justify-between gap-2 bg-[#0F172A] border border-slate-800 rounded-xl p-2">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -264,61 +170,63 @@ export default function HomePage() {
             </button>
           </div>
 
-          {mode === "demo" && (
-            <p className="text-[11px] text-slate-400 px-2 hidden xl:block">
-              {activeScenario.description}
-            </p>
-          )}
+          <div className="flex items-center gap-3">
+            {mode === "demo" && (
+              <p className="text-[11px] text-slate-400 px-2 hidden xl:block">
+                {activeScenario.description}
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={() => setShowAllBoxes((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                showAllBoxes
+                  ? "bg-[#3DCD58]/15 text-[#3DCD58] border-[#3DCD58]/40"
+                  : "bg-[#1E293B] text-slate-300 border-slate-700 hover:border-slate-500"
+              }`}
+            >
+              {showAllBoxes ? (
+                <>
+                  <Eye className="h-3.5 w-3.5" />
+                  Boxes Visible
+                </>
+              ) : (
+                <>
+                  <EyeOff className="h-3.5 w-3.5" />
+                  Boxes Hidden
+                </>
+              )}
+            </button>
+          </div>
         </div>
 
-        {/* Main 2-Column HMI Inspection Workspace */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          <div className="lg:col-span-8 xl:col-span-9">
-            <HazardCanvas
-              mode={mode}
-              activeScenario={activeScenario}
-              hazards={filteredHazards}
-              showAllBoxes={showAllBoxes}
-              hoveredHazardId={hoveredHazardId}
-              selectedHazardId={selectedHazardId}
-              resolvedIds={resolvedIds}
-              onHoverHazard={setHoveredHazardId}
-              onSelectHazard={setSelectedHazardId}
-              uploadedImageUrl={uploadedImageUrl}
-              uploadedImageName={uploadedImageName}
-              onUploadImage={handleUploadImage}
-              onLoadSampleDemo={() =>
-                handleSelectScenario("high-voltage-panel")
+        {/* Full-Screen Inspection Workspace */}
+        <div className="w-full">
+          <HazardCanvas
+            mode={mode}
+            activeScenario={activeScenario}
+            hazards={activeHazards}
+            showAllBoxes={showAllBoxes}
+            hoveredHazardId={hoveredHazardId}
+            selectedHazardId={selectedHazardId}
+            resolvedIds={resolvedIds}
+            onHoverHazard={setHoveredHazardId}
+            onSelectHazard={setSelectedHazardId}
+            uploadedImageUrl={uploadedImageUrl}
+            uploadedImageName={uploadedImageName}
+            onUploadImage={handleUploadImage}
+            onLoadSampleDemo={() =>
+              handleSelectScenario("high-voltage-panel")
+            }
+            onRescan={() => {
+              if (uploadedImageUrl) {
+                void runGeminiDetection(uploadedImageUrl, uploadedMimeType);
               }
-              onRescan={() => {
-                if (uploadedImageUrl) {
-                  void runGeminiDetection(uploadedImageUrl, uploadedMimeType);
-                }
-              }}
-              isScanning={isScanning}
-              scanError={scanError}
-              onDismissError={() => setScanError(null)}
-            />
-          </div>
-
-          <div className="lg:col-span-4 xl:col-span-3">
-            <HazardSidebar
-              hazards={activeHazards}
-              filteredHazards={filteredHazards}
-              severityFilter={severityFilter}
-              onChangeFilter={setSeverityFilter}
-              showAllBoxes={showAllBoxes}
-              onToggleShowAllBoxes={() => setShowAllBoxes((prev) => !prev)}
-              hoveredHazardId={hoveredHazardId}
-              selectedHazardId={selectedHazardId}
-              resolvedIds={resolvedIds}
-              onHoverHazard={setHoveredHazardId}
-              onSelectHazard={setSelectedHazardId}
-              onToggleResolved={handleToggleResolved}
-              onExportJson={handleExportJson}
-              onExportCsv={handleExportCsv}
-            />
-          </div>
+            }}
+            isScanning={isScanning}
+            scanError={scanError}
+            onDismissError={() => setScanError(null)}
+          />
         </div>
       </main>
     </div>
